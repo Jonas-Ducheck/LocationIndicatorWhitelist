@@ -3,6 +3,12 @@
 This LSPosed module is supposed to prevent selected packages from spamming the annoying location
 notification dot.
 
+## WARNING
+
+This is a forked and modified version using Claude Code. All credits: github.com/gilbsgilbs 
+I am using this to learn how to handle programming inside LSposed Frameworks as well as Android generally.
+This will also hopefully fix the rampant memory usage growth I mean to have detected.
+
 ### How
 
 - Install Magisk/Riru/LSPosed
