@@ -14,8 +14,6 @@ class Preferences {
 
         private const val WHITELIST_DELIMITER = ";"
 
-        // This is only allowed because LSPosed patches SharedPreferences for modules when running inside the application context.
-        @SuppressLint("WorldReadableFiles")
         // Hook side (SystemUI): create the XSharedPreferences once and only
         //  re-read the file when it actually changed. Creating a new instance
         //  per call does a binder call to lspd, parses the module APK
@@ -42,6 +40,8 @@ class Preferences {
             return whitelistStr.split(WHITELIST_DELIMITER).filterNot { it.isEmpty() }.toMutableSet()
         }
 
+        // This is only allowed because LSPosed patches SharedPreferences for modules when running inside the application context.
+        @SuppressLint("WorldReadableFiles")
         private fun getPref(context: Context): SharedPreferences {
 
             try {

@@ -25,7 +25,7 @@ jobs:
       # (A cache entry is evicted after 7 days without use; then a new key is
       # generated and the next install needs an uninstall once.)
       - name: Restore debug keystore
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.android/debug.keystore
           key: debug-keystore-v1
