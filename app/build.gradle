@@ -16,13 +16,26 @@ android {
         versionName "1.1-memfix"
     }
 
+    // Fork test builds: CI signs with a persistent test key (see build.yml).
+    //  Without TEST_KEYSTORE (local builds), the release falls back to debug.
+    signingConfigs {
+        test {
+            def ks = System.getenv("TEST_KEYSTORE")
+            if (ks) {
+                storeFile file(ks)
+                storePassword "testkey"
+                keyAlias "testkey"
+                keyPassword "testkey"
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
-            // Fork test builds: sign release with the (cached) debug key so the
-            //  release APK is installable. Release has BuildConfig.DEBUG=false,
-            //  so the per-item debug logging in the hook is off.
-            signingConfig signingConfigs.debug
+            // Release has BuildConfig.DEBUG=false, so the per-item debug
+            //  logging in the hook is off.
+            signingConfig(System.getenv("TEST_KEYSTORE") ? signingConfigs.test : signingConfigs.debug)
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

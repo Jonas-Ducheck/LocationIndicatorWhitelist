@@ -20,24 +20,35 @@ jobs:
           java-version: '25'
       - uses: android-actions/setup-android@v4
 
-      # Reuse the same debug keystore across builds, so a new build can be
-      # installed over the previous one without uninstalling first.
-      # (A cache entry is evicted after 7 days without use; then a new key is
-      # generated and the next install needs an uninstall once.)
-      - name: Restore debug keystore
+      # Persistent test signing key, so a new build installs as an update over
+      # the previous one. Kept in the Actions cache (evicted after 7 days
+      # without a build; then a new key is made and one uninstall is needed).
+      - name: Restore test keystore
+        id: keystore
         uses: actions/cache@v5
         with:
-          path: ~/.android/debug.keystore
-          key: debug-keystore-v1
+          path: ${{ runner.temp }}/keystore/test.jks
+          key: test-keystore-v1
+
+      - name: Create test keystore
+        if: steps.keystore.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/keystore"
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/keystore/test.jks" \
+            -storetype JKS -storepass testkey -keypass testkey -alias testkey \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=LocationIndicatorWhitelist fork test key"
 
       - run: ./gradlew --no-daemon assemble
+        env:
+          TEST_KEYSTORE: ${{ runner.temp }}/keystore/test.jks
 
       - uses: actions/upload-artifact@v7
         with:
           name: apks
           path: app/build/outputs/apk/
 
-      # Publish the release APK (signed with the cached debug key, no debug
+      # Publish the release APK (signed with the persistent test key, no debug
       # logging) as a pre-release.
       - name: Publish pre-release
         if: github.event_name != 'pull_request'
