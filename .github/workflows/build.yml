@@ -37,8 +37,8 @@ jobs:
           name: apks
           path: app/build/outputs/apk/
 
-      # Publish the installable (debug-signed) APK as a pre-release.
-      # The release build type has no signing config, so it can't be installed.
+      # Publish the release APK (signed with the cached debug key, no debug
+      # logging) as a pre-release.
       - name: Publish pre-release
         if: github.event_name != 'pull_request'
         env:
@@ -48,8 +48,8 @@ jobs:
           SHORT_SHA="${GITHUB_SHA::7}"
           REF="${GITHUB_REF_NAME//\//-}"
           TAG="build-${GITHUB_RUN_NUMBER}-${REF}"
-          APK="LocationIndicatorWhitelist-${REF}-${SHORT_SHA}-debug.apk"
-          cp app/build/outputs/apk/debug/*.apk "$APK"
+          APK="LocationIndicatorWhitelist-${REF}-${SHORT_SHA}.apk"
+          cp app/build/outputs/apk/release/*.apk "$APK"
           gh release create "$TAG" "$APK" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
@@ -57,4 +57,4 @@ jobs:
             --title "Test build #${GITHUB_RUN_NUMBER} (${GITHUB_REF_NAME} @ ${SHORT_SHA})" \
             --notes "Automatic test build of \`${GITHUB_REF_NAME}\` at ${GITHUB_SHA}.
 
-          Debug-signed APK. If an APK with a different signature is installed (e.g. the official release), uninstall it first, then re-enable the module in LSPosed and reboot."
+          Release build signed with the fork's test key. If an APK with a different signature is installed (e.g. the official release), uninstall it first, then re-enable the module in LSPosed and reboot."
