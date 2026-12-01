@@ -16,10 +16,33 @@ class Preferences {
 
         // This is only allowed because LSPosed patches SharedPreferences for modules when running inside the application context.
         @SuppressLint("WorldReadableFiles")
-        private fun getPref(context: Context? = null): SharedPreferences {
-            if (context == null) {
-                return XSharedPreferences(BuildConfig.APPLICATION_ID, PREF_KEY_WHITELIST)
+        // Hook side (SystemUI): create the XSharedPreferences once and only
+        //  re-read the file when it actually changed. Creating a new instance
+        //  per call does a binder call to lspd, parses the module APK
+        //  manifest, spawns a loader thread and parses the XML every time.
+        private val xPrefs: XSharedPreferences by lazy {
+            XSharedPreferences(BuildConfig.APPLICATION_ID, PREF_KEY_WHITELIST)
+        }
+
+        @Volatile
+        private var cachedWhitelist: Set<String>? = null
+
+        private fun getXposedWhitelist(): Set<String> {
+            synchronized(xPrefs) {
+                val cached = cachedWhitelist
+                if (cached != null && !xPrefs.hasFileChanged()) return cached
+                if (cached != null) xPrefs.reload()
+                return parseWhitelist(xPrefs.getString(PREF_KEY_WHITELIST, null))
+                    .also { cachedWhitelist = it }
             }
+        }
+
+        private fun parseWhitelist(whitelistStr: String?): MutableSet<String> {
+            whitelistStr ?: return mutableSetOf()
+            return whitelistStr.split(WHITELIST_DELIMITER).filterNot { it.isEmpty() }.toMutableSet()
+        }
+
+        private fun getPref(context: Context): SharedPreferences {
 
             try {
                 @Suppress("DEPRECATION")
@@ -31,10 +54,11 @@ class Preferences {
             }
         }
 
-        fun getWhitelist(context: Context? = null): MutableSet<String> {
-            val whitelistStr = getPref(context).getString(PREF_KEY_WHITELIST, null) ?: return mutableSetOf()
-            return whitelistStr.split(WHITELIST_DELIMITER).filterNot { it.isEmpty() }.toMutableSet()
-        }
+        /** Whitelist as seen from the hook (no context, read via XSharedPreferences). */
+        fun getWhitelist(): Set<String> = getXposedWhitelist()
+
+        fun getWhitelist(context: Context): MutableSet<String> =
+            parseWhitelist(getPref(context).getString(PREF_KEY_WHITELIST, null))
 
         @Synchronized
         fun addToWhitelist(context: Context, packageName: String) {

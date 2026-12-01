@@ -28,9 +28,11 @@ class IndicatorWhitelistHook : IXposedHookLoadPackage {
                     object : XC_MethodHook() {
                         override fun afterHookedMethod(param: MethodHookParam) {
                             val result = param.result as ArrayList<*>
+                            // Read the whitelist once per call, not once per item
+                            val whitelist = Preferences.getWhitelist()
+                            if (whitelist.isEmpty()) return
                             val filteredResult = result.filter { appOpItem ->
                                 val packageName = (appOpItem::class.java.getField("mPackageName").get(appOpItem)) as String
-                                val whitelist = Preferences.getWhitelist()
                                 val isWhitelisted = whitelist.contains(packageName)
                                 xLogDebug("$packageName is active.")
                                 xLogDebug("whitelist: ${whitelist.joinToString()}.")
