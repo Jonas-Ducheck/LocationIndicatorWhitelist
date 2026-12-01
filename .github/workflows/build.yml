@@ -6,6 +6,9 @@ on:
     branches: ['**']
     tags: ['**']
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,8 +19,42 @@ jobs:
           distribution: 'temurin'
           java-version: '25'
       - uses: android-actions/setup-android@v4
+
+      # Reuse the same debug keystore across builds, so a new build can be
+      # installed over the previous one without uninstalling first.
+      # (A cache entry is evicted after 7 days without use; then a new key is
+      # generated and the next install needs an uninstall once.)
+      - name: Restore debug keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
+
       - run: ./gradlew --no-daemon assemble
+
       - uses: actions/upload-artifact@v7
         with:
           name: apks
           path: app/build/outputs/apk/
+
+      # Publish the installable (debug-signed) APK as a pre-release.
+      # The release build type has no signing config, so it can't be installed.
+      - name: Publish pre-release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SHORT_SHA="${GITHUB_SHA::7}"
+          REF="${GITHUB_REF_NAME//\//-}"
+          TAG="build-${GITHUB_RUN_NUMBER}-${REF}"
+          APK="LocationIndicatorWhitelist-${REF}-${SHORT_SHA}-debug.apk"
+          cp app/build/outputs/apk/debug/*.apk "$APK"
+          gh release create "$TAG" "$APK" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Test build #${GITHUB_RUN_NUMBER} (${GITHUB_REF_NAME} @ ${SHORT_SHA})" \
+            --notes "Automatic test build of \`${GITHUB_REF_NAME}\` at ${GITHUB_SHA}.
+
+          Debug-signed APK. If an APK with a different signature is installed (e.g. the official release), uninstall it first, then re-enable the module in LSPosed and reboot."
